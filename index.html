@@ -10,7 +10,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:flex-
 .menu-top-btn{font-size:11px;font-weight:bold;background:#24104f;color:#ffd700;border:1.5px solid #ffd700;padding:5px 12px;border-radius:20px;cursor:pointer}
 .clm-top,.rep-top{font-size:11px;font-weight:bold;color:#090418;border:1.5px solid #fff;padding:5px 9px;border-radius:20px;cursor:pointer}
 .clm-top{background:#00f5d4}.rep-top{background:#ffd700}
-.top-center{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;z-index:50}
+.top-center{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:none;align-items:center;z-index:50}
 .top-right{position:fixed;top:8px;right:8px;display:flex;gap:4px;align-items:center;z-index:50}
 .admin-top-btn{font-size:11px;font-weight:bold;background:#24104f;color:#ffd700;border:1.5px solid #ffd700;padding:5px 10px;border-radius:20px;cursor:pointer;white-space:nowrap}
 .icon-btn{font-size:13px;background:#24104f;color:#ffd700;border:1.5px solid #ffd700;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -64,7 +64,7 @@ canvas#wheel{width:100%;height:100%;border-radius:50%;border:5px solid #ffd700;t
 .t-card{background:#24104f;border:1px solid #ffd700;border-radius:10px;padding:8px;margin-bottom:8px}
 .t-top{display:flex;justify-content:space-between;color:#ffd700;font-weight:bold;margin-bottom:4px}
 .t-foot{display:flex;justify-content:space-between;align-items:center;margin-top:6px;border-top:1px solid rgba(255,255,255,.1);padding-top:4px}
-.log-item{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.1)}
+.log-item{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.1)}
 .clm-btn{background:#008000;color:#fff;border:1px solid #ffd700;padding:4px 10px;border-radius:10px;font-weight:bold;cursor:pointer}
 .slip-paper{background:#fff;color:#000;font-family:monospace;padding:12px;border-radius:8px;width:270px;margin:0 auto;text-align:left;font-size:12px;line-height:1.4}
 .slip-row{display:flex;justify-content:space-between}
@@ -77,8 +77,8 @@ canvas#wheel{width:100%;height:100%;border-radius:50%;border:5px solid #ffd700;t
 <body>
 <div class="login-gate" id="loginGate">
   <div class="login-box">
-    <div style="color:#ffd700;font-size:17px;font-weight:bold;margin-bottom:10px">🔐 Game Login</div>
-    <input type="text" class="srch" id="loginIdInp" placeholder="Login ID (जैसे Admin या U_27948)">
+    <div style="color:#ffd700;font-size:17px;font-weight:bold;margin-bottom:10px" id="loginTitle">🔐 Admin Login</div>
+    <input type="text" class="srch" id="loginIdInp" placeholder="Login ID (जैसे U_27948)" style="display:none">
     <input type="password" class="srch" id="loginPassInp" placeholder="Password / PIN">
     <div class="login-err" id="loginErr"></div>
     <button class="btn d-bg" style="width:100%" onclick="handleLogin()">Login करें</button>
@@ -88,7 +88,7 @@ canvas#wheel{width:100%;height:100%;border-radius:50%;border:5px solid #ffd700;t
 <div class="top-left">
   <button class="menu-top-btn" onclick="openInfoMenu()" title="Menu">Menu</button>
 </div>
-<div class="top-center">
+<div class="top-center" id="adminBtnWrap" style="display:none">
   <button class="admin-top-btn" onclick="openAdmin()" title="Admin Panel">🛡️ Admin</button>
 </div>
 <div class="top-right">
@@ -201,6 +201,16 @@ canvas#wheel{width:100%;height:100%;border-radius:50%;border:5px solid #ffd700;t
         <div id="idLedgerList" style="max-height:180px;overflow-y:auto;font-size:11px"></div>
       </div>
       <div class="adm-sec">
+        <span class="adm-lbl">🔑 ID Password Reset & Delete</span>
+        <input type="text" class="srch" id="manageUidInp" placeholder="ID लिखें (जैसे FRI_101)" style="margin-bottom:6px">
+        <div class="adm-row" style="margin-bottom:6px">
+          <input type="text" class="srch" id="resetPassInp" placeholder="नया Password (खाली = auto)" style="margin:0">
+          <button class="btn p-bg" onclick="resetUserPassword()">Password Reset</button>
+        </div>
+        <button class="btn c-bg" style="width:100%" onclick="deleteUserId()">🗑️ ID Delete करें</button>
+        <div id="manageIdStatus" style="margin-top:6px;font-size:11px;color:#00f5d4;font-weight:bold"></div>
+      </div>
+      <div class="adm-sec">
         <span class="adm-lbl">🆔 दोस्त के लिए नयी ID व Password बनाएं</span>
         <input type="text" class="srch" id="newFriendId" placeholder="Login ID (जैसे FRI_101, खाली = auto)" style="margin-bottom:6px">
         <div class="adm-row" style="margin-bottom:6px">
@@ -258,6 +268,7 @@ canvas#wheel{width:100%;height:100%;border-radius:50%;border:5px solid #ffd700;t
 </div>
 
 <script>
+const DEFAULT_BASE_URL = "https://nickjackwar.github.io/FinWin/";
 const firebaseConfig = {
   apiKey: "AIzaSyDrB8G1dBTHRu9z_gMqr6P_-XByucHsfOU",
   authDomain: "we-the-peoples.firebaseapp.com",
@@ -297,6 +308,15 @@ try {
 }
 try { document.getElementById("myIdTxt").innerText = devId; } catch (e) {}
 
+function isAdminUser() {
+  return String(devId || "").trim().toLowerCase() === "admin";
+}
+
+function applyRoleUi() {
+  const wrap = document.getElementById("adminBtnWrap") || document.querySelector(".top-center");
+  if (wrap) wrap.style.display = isAdminUser() ? "flex" : "none";
+}
+
 function copyTextSafe(txt, onDone) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -312,13 +332,8 @@ function copyMyId() {
 }
 
 function buildFriendUrl(fid) {
-  try {
-    const u = new URL(window.location.href);
-    u.searchParams.set("id", fid);
-    return u.toString();
-  } catch (e) {
-    return "?id=" + encodeURIComponent(fid);
-  }
+  const base = DEFAULT_BASE_URL.endsWith("/") ? DEFAULT_BASE_URL : (DEFAULT_BASE_URL + "/");
+  return base + "?id=" + encodeURIComponent(fid);
 }
 
 let lastFriendCredMsg = "";
@@ -326,11 +341,16 @@ let lastFriendLink = "";
 function getFriendLink(fid) {
   const customInp = document.getElementById("customFriendLink");
   const customVal = customInp ? customInp.value.trim() : "";
-  if (customVal) return customVal;
+  if (customVal) {
+    if (customVal.indexOf("id=") !== -1) return customVal;
+    const sep = customVal.indexOf("?") === -1 ? "?" : "&";
+    return customVal + sep + "id=" + encodeURIComponent(fid);
+  }
   return buildFriendUrl(fid);
 }
 
 function prepareFriendCreds() {
+  if (!isAdminUser()) return "";
   const inp = document.getElementById("newFriendId");
   const passInp = document.getElementById("newFriendPass");
   const clean = inp.value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -352,6 +372,7 @@ function prepareFriendCreds() {
 }
 
 function createFriendId(copyToo) {
+  if (!isAdminUser()) return;
   const msg = prepareFriendCreds();
   playSnd("done");
   if (copyToo) {
@@ -359,8 +380,8 @@ function createFriendId(copyToo) {
   }
 }
 
-
 function downloadFriendHtml() {
+  if (!isAdminUser()) return;
   const inp = document.getElementById("newFriendId");
   const passInp = document.getElementById("newFriendPass");
   const clean = inp.value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -371,7 +392,11 @@ function downloadFriendHtml() {
   registerIdEntry(fid, fpass);
   if (db) { db.ref("users/" + fid + "/pass").set(fpass).catch(function () {}); }
   let htmlSrc = document.documentElement.outerHTML;
-  const prefillScript = "<script>(function(){try{localStorage.setItem(\"g_pass_" + fid + "\",\"" + fpass + "\");localStorage.setItem(\"g_dev\",\"" + fid + "\");var el=document.getElementById(\"loginIdInp\");if(el)el.value=\"" + fid + "\";var pe=document.getElementById(\"loginPassInp\");if(pe)pe.value=\"" + fpass + "\";}catch(e){}})();<\/script>";
+  htmlSrc = htmlSrc.replace(/<div[^>]*id="adminBtnWrap"[^>]*>[\s\S]*?<\/div>\s*/i, "");
+  htmlSrc = htmlSrc.replace(/<div[^>]*id="adminModal"[^>]*>[\s\S]*?<\/div>\s*<div class="modal" id="slipModal">/i, "<div class=\"modal\" id=\"slipModal\">");
+  htmlSrc = htmlSrc.replace(/function isAdminUser\(\)\s*\{[\s\S]*?\n\}/, "function isAdminUser() { return false; }");
+  htmlSrc = htmlSrc.replace(/function openAdmin\(\)\s*\{[\s\S]*?\n\}/, "function openAdmin() { return; }");
+  const prefillScript = "<script>(function(){try{localStorage.setItem(\"g_pass_" + fid + "\",\"" + fpass + "\");localStorage.setItem(\"g_dev\",\"" + fid + "\");var el=document.getElementById(\"loginIdInp\");if(el)el.value=\"" + fid + "\";var pe=document.getElementById(\"loginPassInp\");if(pe)pe.value=\"" + fpass + "\";var ab=document.getElementById(\"adminBtnWrap\");if(ab)ab.remove();var am=document.getElementById(\"adminModal\");if(am)am.remove();}catch(e){}})();<\/script>";
   htmlSrc = htmlSrc.replace("</body>", prefillScript + "\n</body>");
   const blob = new Blob([htmlSrc], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -386,6 +411,7 @@ function downloadFriendHtml() {
 }
 
 function copyFriendLinkOnly() {
+  if (!isAdminUser()) return;
   const inp = document.getElementById("newFriendId");
   const clean = inp.value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
   const fid = clean || "Admin";
@@ -397,9 +423,10 @@ function copyFriendLinkOnly() {
 }
 
 function shareFriendCreds(channel) {
+  if (!isAdminUser()) return;
   const msg = prepareFriendCreds();
   playSnd("done");
-  const shareText = msg;
+  const shareText = msg + (lastFriendLink ? "\nLink: " + lastFriendLink : "");
   const enc = encodeURIComponent(shareText);
   if (channel === "wa") {
     window.open("https://wa.me/?text=" + enc, "_blank");
@@ -533,6 +560,24 @@ function initFirebaseSync() {
       }, function (err) {
         setLiveMsg("⚠️ Bal Err: " + (err && err.code || "err"));
       });
+      if (isAdminUser()) {
+        db.ref("users").on("value", function (snap) {
+          const val = snap.val();
+          if (!val || typeof val !== "object") return;
+          Object.keys(val).forEach(function (uid) {
+            const uData = val[uid];
+            if (uData && typeof uData.bal === "number") {
+              userBalancesCache[uid] = uData.bal;
+              writeStore("g_bal_" + uid, uData.bal);
+            }
+          });
+          const admModal = document.getElementById("adminModal");
+          const admBody = document.getElementById("admBody");
+          if (admModal && admBody && admModal.style.display === "flex" && admBody.style.display !== "none") {
+            renderIdLedger();
+          }
+        });
+      }
       db.ref("history").limitToLast(10).on("value", function (snap) {
         const val = snap.val();
         if (val) {
@@ -564,11 +609,15 @@ function initFirebaseSync() {
 }
 
 function openAdmin() {
+  if (!isAdminUser()) return;
   document.getElementById("pinInp").value = "";
   document.getElementById("newFriendId").value = "";
   document.getElementById("newFriendPass").value = "";
-  document.getElementById("customFriendLink").value = "";
+  document.getElementById("customFriendLink").value = DEFAULT_BASE_URL;
   document.getElementById("friendIdStatus").innerText = "";
+  document.getElementById("manageUidInp").value = "";
+  document.getElementById("resetPassInp").value = "";
+  document.getElementById("manageIdStatus").innerText = "";
   document.getElementById("targetUid").value = devId;
   document.getElementById("sendStatus").innerText = "";
   document.getElementById("pinStep").style.display = "block";
@@ -578,6 +627,7 @@ function openAdmin() {
 }
 function closeAdmin() { document.getElementById("adminModal").style.display = "none"; }
 function verifyPin() {
+  if (!isAdminUser()) return;
   if (document.getElementById("pinInp").value === adminPin) {
     playSnd("done");
     document.getElementById("pinStep").style.display = "none";
@@ -585,7 +635,8 @@ function verifyPin() {
   } else { playSnd("cancel"); alert("❌ गलत PIN!"); }
 }
 
-let coinLogs = safeJson(readStore("g_coin_logs", "[]"), []);
+const userBalancesCache = {};
+let coinLogs =  safeJson(readStore("g_coin_logs", "[]"), []);
 let knownIds = safeJson(readStore("g_known_ids", '["Admin"]'), ["Admin"]);
 
 function registerIdEntry(uid, passVal) {
@@ -595,6 +646,72 @@ function registerIdEntry(uid, passVal) {
     writeStore("g_known_ids", JSON.stringify(knownIds));
   }
   if (passVal) writeStore("g_pass_" + uid, passVal);
+}
+
+function selectManageUid(uid) {
+  const mInp = document.getElementById("manageUidInp");
+  const tInp = document.getElementById("targetUid");
+  if (mInp) mInp.value = uid;
+  if (tInp) tInp.value = uid;
+}
+
+function resetUserPassword() {
+  if (!isAdminUser()) return;
+  const uid = (document.getElementById("manageUidInp").value || "").trim();
+  const statusEl = document.getElementById("manageIdStatus");
+  if (!uid) { alert("पहले ID लिखें!"); return; }
+  if (uid.toLowerCase() === "admin") { alert("Admin ID ka password yahan se reset nahi hoga (PIN change use karein)."); return; }
+
+  const rawPass = (document.getElementById("resetPassInp").value || "").trim();
+  const newPass = rawPass || String(Math.floor(1000 + Math.random() * 9000));
+
+  registerIdEntry(uid, newPass);
+  writeStore("g_pass_" + uid, newPass);
+  document.getElementById("resetPassInp").value = "";
+
+  if (db) {
+    db.ref("users/" + uid + "/pass").set(newPass).catch(function () {});
+  }
+
+  if (statusEl) statusEl.innerText = "✅ [" + uid + "] ka naya Password: " + newPass;
+  renderIdLedger();
+  playSnd("done");
+}
+
+function deleteUserId() {
+  if (!isAdminUser()) return;
+  const uid = (document.getElementById("manageUidInp").value || "").trim();
+  const statusEl = document.getElementById("manageIdStatus");
+  if (!uid) { alert("Delete karne ke liye ID लिखें!"); return; }
+  if (uid.toLowerCase() === "admin") { alert("Admin ID delete nahi ho sakti!"); return; }
+  if (!confirm("Kya aap ID [" + uid + "] aur uska local data delete karna chahte hain?")) return;
+
+  knownIds = knownIds.filter(function (x) { return x !== uid; });
+  writeStore("g_known_ids", JSON.stringify(knownIds));
+
+  delete memStore["g_pass_" + uid];
+  delete memStore["g_bal_" + uid];
+  delete userBalancesCache[uid];
+  try {
+    window.localStorage.removeItem("g_pass_" + uid);
+    window.localStorage.removeItem("g_bal_" + uid);
+  } catch (e) {}
+
+  coinLogs = coinLogs.filter(function (x) { return x.uid !== uid; });
+  writeStore("g_coin_logs", JSON.stringify(coinLogs));
+
+  if (db) {
+    db.ref("users/" + uid).remove().catch(function () {});
+    db.ref("coinLogs/" + uid).remove().catch(function () {});
+  }
+
+  if (document.getElementById("targetUid").value.trim() === uid) {
+    document.getElementById("targetUid").value = devId;
+  }
+  document.getElementById("manageUidInp").value = "";
+  if (statusEl) statusEl.innerText = "🗑️ ID [" + uid + "] delete ho gayi.";
+  renderIdLedger();
+  playSnd("cancel");
 }
 
 function recordCoinLog(uid, mode, amount, prevBal, nextBal) {
@@ -646,10 +763,18 @@ function renderIdLedger() {
 
   if (selectedUid === "ALL") {
     const idSummaryRows = ids.map(function (uid) {
-      const b = uid === devId ? bal : (Number(readStore("g_bal_" + uid, "0")) || 0);
+      const latestLog = coinLogs.find(function (x) { return x.uid === uid; });
+      const b = uid === devId
+        ? bal
+        : (typeof userBalancesCache[uid] === "number"
+            ? userBalancesCache[uid]
+            : (latestLog ? Number(latestLog.next) || 0 : (Number(readStore("g_bal_" + uid, "0")) || 0)));
       const sent = coinLogs.filter(function (x) { return x.uid === uid && x.mode === 1; }).reduce(function (s, x) { return s + (Number(x.amt) || 0); }, 0);
       const p = readStore("g_pass_" + uid, "-");
-      return '<div class="log-item"><span><b>' + uid + '</b> <span style="color:#aaa">(Pass: ' + p + ')</span></span><span>भेजे: <b style="color:#00f5d4">+' + sent + '/-</b> | Bal: <b>' + b + '/-</b></span></div>';
+      const actions = uid.toLowerCase() === "admin"
+        ? ''
+        : ' <button class="copy-btn" onclick="selectManageUid(\'' + uid + '\')">Reset</button> <button class="copy-btn" style="background:#ff4d6d;color:#fff" onclick="document.getElementById(\'manageUidInp\').value=\'' + uid + '\';deleteUserId();">Del</button>';
+      return '<div class="log-item"><span><b>' + uid + '</b> <span style="color:#aaa">(Pass: ' + p + ')</span></span><span>भेजे: <b style="color:#00f5d4">+' + sent + '/-</b> | Bal: <b>' + b + '/-</b>' + actions + '</span></div>';
     }).join("");
     sumEl.innerText = "कुल ID: " + ids.length + " | कुल भेजे: +" + totalSent + "/- | घटाए: -" + totalDed + "/-";
     const logsHtml = filteredLogs.slice(0, 40).map(function (x) {
@@ -669,6 +794,7 @@ function renderIdLedger() {
 }
 
 function sendCoinsToUser(mode) {
+  if (!isAdminUser()) return;
   const rawId = document.getElementById("targetUid").value.trim();
   const targetId = rawId || devId;
   const v = Number(document.getElementById("admAmt").value);
@@ -686,6 +812,7 @@ function sendCoinsToUser(mode) {
     db.ref("users/" + targetId + "/bal").transaction(function (cur) { return applyUpdate(Number(cur) || 0); }, function (err, committed, snap) {
       if (err) { document.getElementById("sendStatus").innerText = "❌ DB Error: " + (err.code || err.message); return; }
       const nextVal = snap && snap.exists() ? snap.val() : applyUpdate(prevKnown);
+      userBalancesCache[targetId] = nextVal;
       writeStore("g_bal_" + targetId, nextVal);
       if (targetId === devId) { bal = nextVal; showBal(false); }
       recordCoinLog(targetId, mode, v, prevKnown, nextVal);
@@ -708,6 +835,7 @@ function sendCoinsToUser(mode) {
 }
 
 function changePin() {
+  if (!isAdminUser()) return;
   const np = document.getElementById("newPinInp").value.trim();
   if (np.length !== 4 || isNaN(np)) { alert("4-अंकों का नंबर PIN डालें!"); return; }
   adminPin = np; writeStore("g_pin", adminPin);
@@ -715,6 +843,7 @@ function changePin() {
   playSnd("done"); alert("✅ नया PIN सेव हो गया!");
 }
 function clearData(type) {
+  if (!isAdminUser()) return;
   if (type === "rep") { logs30 = []; writeStore("g_logs30", "[]"); alert("✅ 30 दिन की रिपोर्ट साफ़ हो गई!"); }
   else if (type === "tkt") { tickets = []; writeStore("g_tkts", "[]"); alert("✅ सभी टिकट रिकॉर्ड साफ़ हो गए!"); }
   playSnd("cancel");
@@ -945,8 +1074,27 @@ function runWheel(win, rId) {
     const tickInt = setInterval(function () { playSnd("tick"); }, 140);
     setTimeout(function () {
       clearInterval(tickInt);
-      if (won > 0) triggerWin(won);
-      tickets.forEach(function (t) { if (t.rId === rId && t.winNum === null) { t.winNum = win; t.won = t.bets[win - 1] * 9; } });
+      let ticketWinTotal = 0;
+      tickets.forEach(function (t) {
+        if (t.rId === rId && t.winNum === null) {
+          const tWon = (Number(t.bets[win - 1]) || 0) * 9;
+          t.winNum = win;
+          t.won = tWon;
+          if (tWon > 0 && !t.claimed) {
+            t.claimed = true;
+            ticketWinTotal += tWon;
+          }
+        }
+      });
+      const creditAmt = ticketWinTotal > 0 ? ticketWinTotal : won;
+      if (creditAmt > 0) {
+        const prevBal = bal;
+        bal += creditAmt;
+        userBalancesCache[devId] = bal;
+        recordCoinLog(devId, 1, creditAmt, prevBal, bal);
+        showBal(true);
+        triggerWin(creditAmt);
+      }
       writeStore("g_tkts", JSON.stringify(tickets));
       if (rBet > 0) {
         const d = new Date();
@@ -993,14 +1141,23 @@ function tickTimer() {
 
 let gameBooted = false;
 
-function getInitialId() {
+function getUrlUid() {
   try {
     const sp = new URLSearchParams(window.location.search || "");
-    const uidFromUrl = (sp.get("id") || "").trim();
-    if (uidFromUrl) return uidFromUrl;
-  } catch (e) {}
-  const saved = (readStore("g_auth_user", "") || "").trim();
-  return saved || "Admin";
+    return (sp.get("id") || "").trim();
+  } catch (e) {
+    return "";
+  }
+}
+
+function isNewIdLink() {
+  return !!getUrlUid();
+}
+
+function getInitialId() {
+  const uidFromUrl = getUrlUid();
+  if (uidFromUrl) return uidFromUrl;
+  return "Admin";
 }
 
 function bootGame(activeUid) {
@@ -1012,6 +1169,7 @@ function bootGame(activeUid) {
   registerIdEntry(devId, "");
   bal = Number(readStore("g_bal_" + devId, "0")) || 0;
   document.getElementById("myIdTxt").innerText = devId;
+  applyRoleUi();
   showBal(false); drawWheel(); drawGrid(); showHist(); tickTimer();
   setInterval(tickTimer, 300);
   initFirebaseSync();
@@ -1050,14 +1208,16 @@ function verifyUserPass(uid, pass, cb) {
 }
 
 function handleLogin() {
-  const uid = (document.getElementById("loginIdInp").value || "").trim() || getInitialId();
+  const isFriend = isNewIdLink();
+  const idInp = document.getElementById("loginIdInp");
+  const uid = isFriend ? ((idInp && idInp.value) || getUrlUid()).trim() : "Admin";
   const pass = (document.getElementById("loginPassInp").value || "").trim();
   const errEl = document.getElementById("loginErr");
-  if (!uid) { errEl.innerText = "Login ID daalein"; return; }
-  if (!pass) { errEl.innerText = "Password daalein"; return; }
+  if (isFriend && !uid) { errEl.innerText = "Login ID daalein"; return; }
+  if (!pass) { errEl.innerText = "Password / PIN daalein"; return; }
   errEl.innerText = "Checking...";
   verifyUserPass(uid, pass, function (ok) {
-    if (!ok) { errEl.innerText = "❌ Galat ID ya Password"; return; }
+    if (!ok) { errEl.innerText = isFriend ? "❌ Galat ID ya Password" : "❌ Galat Password / PIN"; return; }
     try {
       sessionStorage.setItem("g_auth_user", uid);
       sessionStorage.setItem("g_auth_admin", uid === "Admin" ? "1" : "0");
@@ -1078,12 +1238,7 @@ function logoutUser() {
 }
 
 (function initGate() {
-  const preId = getInitialId();
-  const idInp = document.getElementById("loginIdInp");
-  if (idInp) idInp.value = preId;
-  let sessUser = "";
-  try { sessUser = sessionStorage.getItem("g_auth_user") || ""; } catch (e) {}
-  if (sessUser) bootGame(sessUser);
+  bootGame(getInitialId());
 })();
 </script>
 </body>
